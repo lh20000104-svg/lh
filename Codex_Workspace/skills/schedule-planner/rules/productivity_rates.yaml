@@ -1,0 +1,283 @@
+# 工效定额库 — 从工程量推算工期的桥梁
+#
+# ═══ 计量单位约定 ═══
+# unit_rates 的单位是: 天 / 单位工程量
+#   例: m: 0.005 → 每延米需要 0.005天
+#         倒数 = 200m/天 (日产量)
+#
+# 人员工种: /天/班组 (每班组的日产量)
+#   例: 钢筋 3300 kg/天/班组 → 一个钢筋班(约5-6人)每天绑3.3吨
+#   不同班组规模: 钢筋班5-6人, 木工班3-4人, 混凝土班4-6人
+#   PUPR的"tim"也是班组含义, 对应工种类别
+#
+# 机械设备: /天/台 (每台的日产量)
+#   例: 打桩机 200m/天/台 → 2台并行 = 400m/天
+#   塔吊 8t/天/台 → 2台塔吊 = 16t/天
+#
+# ═══ 使用时如何算工期 ═══
+# 工期 = (工程量 × unit_rate) ÷ 并行数
+#   并行数 = 资源台数 × 流水工作面数
+#   例: 54,094m桩 ÷ (200m/天台 × 2台打桩机) = 135天(国内)
+#
+# ═══ 数据来源 ═══
+# 国内基准: 中国通用定额 + 行业经验值
+# 印尼基准: PUPR 2022 No.1 (印尼公共工程部标准, 来自UGM大学论文)
+# 本文件不含任何项目实测数据, 项目完工后才能校准。
+#
+# PUPR vs 中国定额对比 (来自印尼大学论文):
+#   模板(Bekisting):  37.89 m²/天/班组 vs 65 → Indo/CN = 58%
+#   钢筋(Pembesian):  323.54 kg/天/班组 vs 3300 → Indo/CN = 10%
+#   混凝土(Pengecoran): 10.92 m³/天/班组 vs 30 → Indo/CN = 36%
+#   桩基(Pemancangan): 0.417m/min@液压 → 200m/天/台 ≈ 国内
+#
+# overseas_adjust 已按 PUPR 标准校准:
+#   机械类(桩基/钢构/土方): 0.70~0.75
+#   手工类(钢筋/模板/砌体): 0.10~0.15
+#   混合类(混凝土/屋面): 0.35~0.40
+
+# === 基础工程 ===
+foundation:
+  prestressed_pile:
+    description: "预应力管桩(含接桩/截桩)"
+    unit_type: equipment     # 机械设备 /crew=人工班组
+    crew_size: "1台液压静压桩机 + 3-4人配合"
+    unit_rates:
+      m: 0.005          # 天/延米 → 日产量: 200m/天/台
+      pcs: 0.06         # 天/根 → 日产量: ~17根/天/台
+    overseas_adjust: 0.70
+    pupr_ref: "UGM实测: 液压静压机 0.417 m/min = 200m/8h天"
+
+  excavation:
+    description: "土方开挖(机械)"
+    unit_type: equipment
+    crew_size: "1台挖掘机 + 1司机"
+    unit_rates:
+      m3: 0.005         # 日产量: 200m³/天台
+    overseas_adjust: 0.70
+
+  backfill:
+    description: "土方回填(分层夯实)"
+    unit_rates:
+      m3: 0.008
+    overseas_adjust: 0.65
+
+  concrete_foundation:
+    description: "基础混凝土(浇筑/振捣/养护)"
+    unit_type: crew
+    crew_size: "4-6人混凝土班 + 1台泵车"
+    unit_rates:
+      m3: 0.035         # 日产量: ~30m³/天/班组
+    overseas_adjust: 0.35  # PUPR 10.92 vs 国内 30 → 36%
+    pupr_ref: "PUPR 10.92 m³/tim/hari, 现场实测仅 3.42"
+
+  rebar:
+    description: "钢筋绑扎"
+    unit_type: crew
+    crew_size: "5-6人钢筋班"
+    unit_rates:
+      kg: 0.0003
+    overseas_adjust: 0.10
+    pupr_ref: "PUPR 323.54 kg/tim/hari (1 tim ≈ 3-4人)"
+
+  formwork:
+    description: "模板支设(木模)"
+    unit_type: crew
+    crew_size: "3-4人木工班"
+    unit_rates:
+      m2: 0.015
+    overseas_adjust: 0.15
+    pupr_ref: "PUPR 37.89 m²/tim/hari (1 tim ≈ 3-4人)"
+
+  lean_concrete:
+    description: "垫层混凝土"
+    unit_rates:
+      m3: 0.025
+    overseas_adjust: 0.35
+
+  pile_cutting:
+    description: "截桩头"
+    unit_rates:
+      pcs: 0.025
+    overseas_adjust: 0.70
+
+# === 钢结构 ===
+steel_structure:
+  steel_columns:
+    description: "钢柱安装(塔吊)"
+    unit_rates:
+      kg: 0.00012
+    overseas_adjust: 0.70  # 机械施工
+    pupr_ref: "Petra大学: 0.874 rangka/hari 钢构安装"
+
+  steel_beams:
+    description: "钢梁+屋架安装"
+    unit_rates:
+      kg: 0.00012
+    overseas_adjust: 0.70
+
+  steel_deck:
+    description: "压型钢板楼板"
+    unit_rates:
+      m2: 0.008
+    overseas_adjust: 0.70
+
+  steel_fireproof:
+    description: "钢结构防火涂料"
+    unit_rates:
+      m2: 0.004
+    overseas_adjust: 0.70
+
+  bolt_tightening:
+    description: "高强螺栓终拧"
+    unit_rates:
+      pcs: 0.002
+    overseas_adjust: 0.70
+
+# === 砌体/围护 ===
+enclosure:
+  masonry:
+    description: "砌体施工"
+    unit_rates:
+      m2: 0.015
+    overseas_adjust: 0.15  # 手工施工
+
+  wall_panel:
+    description: "墙板安装(彩钢板/ALC)"
+    unit_rates:
+      m2: 0.010
+    overseas_adjust: 0.40
+
+# === 屋面 ===
+roofing:
+  purlin:
+    description: "檩条安装"
+    unit_rates:
+      kg: 0.00015
+    overseas_adjust: 0.60
+
+  roof_panel:
+    description: "屋面板安装"
+    unit_rates:
+      m2: 0.008
+    overseas_adjust: 0.60
+
+  gutter:
+    description: "天沟安装"
+    unit_rates:
+      m: 0.015
+    overseas_adjust: 0.60
+
+# === 装饰(保持, PUPR论文未涉及, 按手工类估计) ===
+finishing:
+  flooring_epoxy:
+    description: "金刚砂/环氧地坪(大面积机械)"
+    unit_rates:
+      m2: 0.003
+    overseas_adjust: 0.40
+
+  flooring_tile:
+    description: "瓷砖地面"
+    unit_rates:
+      m2: 0.050
+    overseas_adjust: 0.15
+
+  wall_paint:
+    description: "内墙涂饰"
+    unit_rates:
+      m2: 0.008
+    overseas_adjust: 0.15
+
+  ceiling:
+    description: "吊顶安装"
+    unit_rates:
+      m2: 0.030
+    overseas_adjust: 0.15
+
+  door_window:
+    description: "门窗安装"
+    unit_rates:
+      m2: 0.020
+    overseas_adjust: 0.15
+
+# === MEP ===
+mep:
+  pipe:
+    description: "管道安装(给排水/消防)"
+    unit_rates:
+      m: 0.008
+    overseas_adjust: 0.40
+
+  cable:
+    description: "电缆敷设"
+    unit_rates:
+      m: 0.003
+    overseas_adjust: 0.50
+
+  duct:
+    description: "风管安装"
+    unit_rates:
+      m2: 0.020
+    overseas_adjust: 0.40
+
+  equipment:
+    description: "设备安装(配电箱/风机/泵)"
+    unit_rates:
+      unit: 0.5
+    overseas_adjust: 0.40
+
+# === 室外 ===
+exterior:
+  road:
+    description: "混凝土道路"
+    unit_rates:
+      m2: 0.008
+    overseas_adjust: 0.40
+
+  pipe_trench:
+    description: "室外管沟"
+    unit_rates:
+      m: 0.015
+    overseas_adjust: 0.40
+
+  landscape:
+    description: "景观绿化"
+    unit_rates:
+      m2: 0.002
+    overseas_adjust: 0.50
+
+# === 行政审批(印尼) ===
+compliance:
+  pbg_permit:
+    description: "PBG施工许可"
+    fixed_days: 30
+
+  slf_certificate:
+    description: "SLF合格证"
+    fixed_days: 20
+
+  slo_test:
+    description: "SLO电力测试"
+    fixed_days: 15
+
+  fire_permit:
+    description: "消防取证"
+    fixed_days: 20
+
+  handover:
+    description: "竣工验收"
+    fixed_days: 15
+
+# === 资源默认数量 ===
+default_resources:
+  piling_rig: 2
+  tower_crane: 2
+  concrete_pump: 2
+  rebar_crew: 1
+  formwork_crew: 1
+  steel_crew: 1
+
+# === 工序并行度估计 ===
+parallel_estimation:
+  concrete_blocks: 4
+  steel_zones: 2
+  roof_zones: 2

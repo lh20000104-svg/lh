@@ -1,0 +1,161 @@
+# 工艺间隙条件化计算公式
+#
+# 每个间隙类型根据施工条件动态计算，而非使用固定值。
+# 计算公式: gap = base + sum(factor.add_days for satisfied factors)
+# 结果限制在 [min, max] 范围内
+#
+# 使用方式:
+#   引擎传入 work_item 的属性字典，
+#   间隙注入器遍历 factors，累加满足条件的 add_days。
+
+gaps:
+
+  concrete_cure:
+    name: 混凝土养护
+    base: 3                               # 常温普通混凝土 3d
+    factors:
+      - name: mass_concrete
+        condition: "volume_per_pour >= 500 or thickness >= 1.0"
+        add_days: 4                       # 大体积 +4d
+        priority: high
+
+      - name: has_waterproof
+        condition: "process_tags contains 'waterproof' or has_waterproof_requirement"
+        add_days: 4                       # 有防水 +4d
+
+      - name: winter_construction
+        condition: "season == 'winter' or avg_temp <= 5"
+        add_days: 3                       # 冬季 +3d
+
+      - name: high_strength
+        condition: "grade in ['C50', 'C55', 'C60']"
+        add_days: 2                       # 高强 +2d
+
+      - name: underground
+        condition: "division == '地基与基础' and not has_backfill"
+        add_days: 0                       # 地下结构回填前不做额外养护
+        note: "地下结构无额外养护天数要求"
+    min: 3
+    max: 14
+    description: >
+      混凝土养护天数 = 3d(基础) + 大体积(+4d)
+      + 防水要求(+4d) + 冬季(+3d) + 高强(+2d),
+      范围 [3, 14] 天
+
+  waterproof_test:
+    name: 防水闭水试验
+    base: 0                               # 不强制闭水
+    factors:
+      - name: roof_area
+        condition: "zone_type == '屋面'"
+        add_days: 2                       # 屋面闭水 2d
+
+      - name: wet_room
+        condition: "zone_type in ['卫生间', '厨房', '阳台']"
+        add_days: 1                       # 湿区闭水 1d
+
+      - name: basement
+        condition: "zone_type == '地下室' or division == '地基与基础'"
+        add_days: 2                       # 地下室闭水 2d
+
+      - name: large_area
+        condition: "area >= 1000"
+        add_days: 1                       # 大面积 +1d
+    min: 1
+    max: 3
+    description: "闭水试验天数 = 0(基础) + 屋面(+2d) / 湿区(+1d) / 地下室(+2d)"
+
+  ndt_report:
+    name: 探伤出报告等待
+    base: 1                               # 基础等待 1d
+    factors:
+      - name: ut_method
+        condition: "ndt_method == 'UT'"
+        add_days: 0                       # UT 当天出结果
+
+      - name: rt_method
+        condition: "ndt_method == 'RT'"
+        add_days: 1                       # RT 胶片处理 +1d
+
+      - name: third_party
+        condition: "is_third_party_inspection"
+        add_days: 3                       # 第三方检测 +3d
+
+      - name: large_weld_count
+        condition: "weld_count >= 100"
+        add_days: 2                       # 大批量 +2d
+    min: 1
+    max: 7
+    description: "探伤等待 = 1d(基础) + RT(+1d) + 第三方(+3d) + 大批量(+2d)"
+
+  masonry_settle:
+    name: 砌体沉降等待
+    base: 5                               # 基础 5d
+    factors:
+      - name: top_course
+        condition: "is_top_course"
+        add_days: 2                       # 顶砖斜砌 +2d
+
+      - name: cement_mortar
+        condition: "mortar_type == '水泥砂浆'"
+        add_days: 1                       # 水泥砂浆收缩 +1d
+
+      - name: high_floor
+        condition: "floor_height >= 4.0"
+        add_days: 1                       # 层高较高 +1d
+    min: 5
+    max: 10
+    description: "砌体沉降等待 = 5d(基础) + 顶砖(+2d) + 水泥砂浆(+1d) + 高层高(+1d)"
+
+  formwork_turnover:
+    name: 模板周转等待
+    base: 0
+    factors:
+      - name: standard_formwork
+        condition: "formwork_type == '木模' or formwork_type == '铝模'"
+        add_days: 2                       # 标准周转 2d
+
+      - name: special_formwork
+        condition: "formwork_type == '爬模' or formwork_type == '滑模'"
+        add_days: 0                       # 爬模/滑模无需额外等待
+
+      - name: cold_weather
+        condition: "season == 'winter'"
+        add_days: 2                       # 冬季 +2d
+    min: 0
+    max: 4
+    description: "模板周转等待 = 0d(基础) + 标准(+2d) + 冬季(+2d)"
+
+  steel_fabrication:
+    name: 钢结构加工周期
+    base: 30                              # 基础 30d
+    factors:
+      - name: complex_structure
+        condition: "has_complex_details or has_curved_members"
+        add_days: 15                      # 复杂构件 +15d
+
+      - name: large_tonnage
+        condition: "total_tonnage >= 1000"
+        add_days: 15                      # 大批量 +15d
+
+      - name: overseas
+        condition: "is_overseas_project"
+        add_days: 30                      # 海外运输 +30d
+    min: 15
+    max: 90
+    description: "钢结构加工周期 = 30d(基础) + 复杂(+15d) + 大批量(+15d) + 海外(+30d)"
+
+  anchor_inspection:
+    name: 锚栓定位精度验收
+    base: 2                               # 基础 2d 验收等待
+    factors:
+      - name: third_party_survey
+        condition: "is_third_party_inspection"
+        add_days: 1                       # 第三方复测 +1d
+
+      - name: high_precision
+        condition: "grade in ['C50', 'C55', 'C60']"
+        add_days: 1                       # 高精度要求 +1d
+    min: 2
+    max: 4
+    description: "锚栓验收等待 = 2d(基础) + 第三方复测(+1d) + 高精度(+1d)"

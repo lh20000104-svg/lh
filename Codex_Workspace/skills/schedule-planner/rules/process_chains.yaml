@@ -1,0 +1,636 @@
+# 施工工艺链规则
+# 
+# 定义各分部分项工程中工序的自然先后顺序和搭接关系。
+# 引擎根据此规则自动推断工序间的 FS/SS 依赖。
+#
+# 结构说明:
+#   chains: 工艺链定义
+#     - name: 链名称
+#       division: 所属分部
+#       steps: 工序列表
+#         - id: 工序标识
+#           name: 工序名称
+#           keywords: 匹配关键词（用于将用户输入的工作项匹配到工序）
+#           gap_after: 该工序后的工艺间隙（参见 gap_formulas.yaml）
+#           tags: 工艺标签（混凝土/防水/钢结构等）
+#           resources: 所需资源列表
+#   cross_chain_rules: 跨链依赖规则
+#     - 定义不同工艺链之间的依赖关系
+#   parallel_rules: 并行规则
+#     - 定义可并行执行的工序组
+
+chains:
+
+  # ========== 地基与基础 ==========
+  - name: foundation_earthwork
+    division: 地基与基础
+    steps:
+      - id: F01
+        name: 土方开挖
+        keywords: [土方, 开挖, 挖土, 基坑, 土方工程]
+        tags: [excavation]
+        resources: [excavator, dump_truck]
+
+      - id: F02
+        name: 边坡支护
+        keywords: [支护, 喷锚, 土钉墙, 排桩, 地下连续墙]
+        tags: [retaining]
+        optional: true
+
+      - id: F03
+        name: 垫层施工
+        keywords: [垫层, 混凝土垫层, 素混凝土]
+        tags: [cushion, concrete]
+        resources: [concrete_crew]
+
+      - id: F04
+        name: 防水施工
+        keywords: [防水, 卷材, SBS, 涂料防水, 自粘]
+        tags: [waterproof]
+        gap_after: waterproof_test
+
+      - id: F05
+        name: 保护层施工
+        keywords: [保护层, 细石混凝土, 防水保护层]
+        tags: [protection, concrete]
+
+  - name: foundation_structure
+    division: 地基与基础
+    depends_on_chains: [foundation_earthwork]
+    steps:
+      - id: F10
+        name: 基础钢筋绑扎
+        keywords: [钢筋, 绑扎, 钢筋工程, 底板钢筋, 承台钢筋]
+        tags: [rebar]
+        resources: [rebar_crew]
+
+      - id: F11
+        name: 基础模板支设
+        keywords: [模板, 支模, 模板工程, 基础模板, 导墙模板]
+        tags: [formwork]
+        resources: [formwork_crew]
+
+      - id: F12
+        name: 基础混凝土浇筑
+        keywords: [混凝土, 基础, 承台, 浇筑, 砼浇, 底板混凝土, 基础混凝土, 大体积混凝土]
+        tags: [concrete, pour]
+        gap_after: concrete_cure
+        resources: [concrete_crew, tower_crane, concrete_pump]
+
+      - id: F12B
+        name: 基础短柱及锚栓预埋
+        keywords: [短柱, 锚栓, 埋件, 预埋, pedestal, 地脚螺栓, 钢柱基础]
+        tags: [concrete, anchor]
+        gap_after: anchor_inspection    # 锚栓定位精度验收
+        resources: [concrete_crew, surveyor]
+        note: "CCM参考: 钢柱安装前必须完成短柱+锚栓验收"
+
+      - id: F13
+        name: 基础模板拆除
+        keywords: [拆模, 模板拆除]
+        tags: [strip]
+        optional: true
+
+  # ========== 主体结构 ==========
+  - name: concrete_structure
+    division: 主体结构
+    # 标准层循环: 钢筋 → 模板 → 混凝土 → 养护 → 上层
+    repeat_per_floor: true
+    steps:
+      - id: C01
+        name: 钢筋绑扎
+        keywords: [钢筋, 绑扎, 钢筋工程, 竖向钢筋, 梁钢筋, 板钢筋, 墙钢筋, 柱钢筋]
+        tags: [rebar]
+        resources: [rebar_crew]
+
+      - id: C02
+        name: 模板支设
+        keywords: [模板, 支模, 模板工程, 墙模, 梁模, 板模, 铝模]
+        tags: [formwork]
+        resources: [formwork_crew]
+
+      - id: C03
+        name: 混凝土浇筑
+        keywords: [混凝土, 浇筑, 砼浇, 墙混凝土, 梁混凝土, 板混凝土]
+        tags: [concrete, pour]
+        gap_after: concrete_cure
+        resources: [concrete_crew, tower_crane, concrete_pump]
+
+      - id: C04
+        name: 模板拆除
+        keywords: [拆模, 模板拆除]
+        tags: [strip]
+        optional: true
+
+  # ========== 钢结构 ==========
+  - name: steel_structure
+    division: 主体结构
+    steps:
+      - id: S01
+        name: 钢柱安装
+        keywords: [钢柱, 钢构, 柱安装, 钢管柱, H型钢柱, 柱, 钢结构]
+        tags: [steel, column]
+        resources: [tower_crane, steel_crew]
+
+      - id: S02
+        name: 钢梁安装
+        keywords: [钢梁, 钢构, 梁安装, 主梁, 次梁, H型钢梁, 梁, 钢结构]
+        tags: [steel, beam]
+        resources: [tower_crane, steel_crew]
+
+      - id: S03
+        name: 高强螺栓终拧
+        keywords: [螺栓, 终拧, 高强螺栓, 扭剪型螺栓]
+        tags: [steel, bolt]
+        resources: [steel_crew]
+
+      - id: S04
+        name: 焊接
+        keywords: [焊接, 焊缝, 对接焊, 角焊缝]
+        tags: [steel, weld]
+        resources: [welder]
+
+      - id: S05
+        name: 探伤检测
+        keywords: [探伤, 检测, UT, RT, MT, 无损检测, 超声波]
+        tags: [steel, ndt]
+        gap_after: ndt_report
+
+  # ========== 围护工程 ==========
+  - name: enclosure_masonry
+    division: 主体结构
+    steps:
+      - id: EM01
+        name: 围护墙砌筑
+        keywords: [围护墙, 围护砌体, 外墙砌体, 填充墙, 封闭墙, 围护砌筑]
+        tags: [masonry, enclosure]
+        resources: [masonry_crew]
+
+      - id: EM02
+        name: 围护墙构造柱/圈梁
+        keywords: [围护构造柱, 围护圈梁, 围护过梁]
+        tags: [masonry, concrete, enclosure]
+        resources: [rebar_crew, formwork_crew, concrete_crew]
+
+      - id: EM03
+        name: 围护墙面层
+        keywords: [围护抹灰, 外墙抹灰, 围护饰面]
+        tags: [plaster, enclosure]
+        resources: [plaster_crew]
+
+  # ========== 砌体工程 ==========
+  - name: masonry
+    division: 主体结构
+    steps:
+      - id: M01
+        name: 砌体施工
+        keywords: [砌体, 砌筑, 砖墙, 砌块, 加气块, 空心砖]
+        tags: [masonry]
+        gap_after: masonry_settle
+        resources: [masonry_crew]
+
+      - id: M02
+        name: 构造柱/圈梁
+        keywords: [构造柱, 圈梁, 过梁, 腰梁]
+        tags: [masonry, concrete]
+        resources: [rebar_crew, formwork_crew, concrete_crew]
+
+  # ========== 机电预留预埋 ==========
+  - name: mep_rough_in
+    division: 机电安装
+    steps:
+      - id: E01
+        name: 电气预埋
+        keywords: [电管, 预埋, 线管, 接线盒, 电气, 电线管]
+        tags: [electrical, rough_in]
+        resources: [electrical_crew]
+
+      - id: E02
+        name: 给排水预埋
+        keywords: [给水, 排水, 套管, 预埋套管, 给排水]
+        tags: [plumbing, rough_in]
+        resources: [plumbing_crew]
+
+      - id: E03
+        name: 暖通预埋
+        keywords: [暖通, 空调, 风管预留, 暖通套管]
+        tags: [hvac, rough_in]
+        resources: [hvac_crew]
+        optional: true
+
+  # ========== 装饰装修 ==========
+  - name: finishing
+    division: 建筑装饰装修
+    depends_on_chains: [mep_rough_in]   # 机电预埋完成后才能抹灰
+    steps:
+      - id: D01
+        name: 内墙抹灰
+        keywords: [抹灰, 粉刷, 内墙抹灰, 砂浆抹灰]
+        tags: [plaster]
+        resources: [plaster_crew]
+
+      - id: D02
+        name: 外墙抹灰
+        keywords: [外墙抹灰, 外粉, 外墙保温, 外保温]
+        tags: [plaster, exterior]
+        resources: [plaster_crew]
+
+      - id: D03
+        name: 门窗安装
+        keywords: [门窗, 窗户, 门安装, 铝合金窗, 防火门]
+        tags: [door_window]
+        resources: [door_window_crew]
+
+      - id: D04
+        name: 地面施工
+        keywords: [地面, 地坪, 找平, 自流平, 地板, 地砖]
+        tags: [flooring]
+        resources: [flooring_crew]
+
+      - id: D05
+        name: 涂料/油漆
+        keywords: [涂料, 油漆, 乳胶漆, 腻子, 涂刷]
+        tags: [painting]
+        resources: [painting_crew]
+
+  # ========== 屋面工程 ==========
+  - name: roofing
+    division: 建筑屋面
+    steps:
+      - id: R01
+        name: 屋面找坡层
+        keywords: [找坡, 找平, 屋面找平, 屋面找坡]
+        tags: [roofing, leveling]
+        resources: [concrete_crew]
+
+      - id: R02
+        name: 屋面防水
+        keywords: [屋面防水, 屋顶防水, 防水卷材屋面]
+        tags: [roofing, waterproof]
+        gap_after: waterproof_test
+
+      - id: R03
+        name: 屋面保温
+        keywords: [屋面保温, 保温板, 挤塑板]
+        tags: [roofing, insulation]
+
+      - id: R04
+        name: 屋面保护层
+        keywords: [屋面保护层, 细石混凝土屋面, 刚性屋面]
+        tags: [roofing, protection, concrete]
+        gap_after: concrete_cure
+
+
+# ========== MEP 专业拆分 ==========
+# 机电安装拆分为 5 个专业链，各自独立可穿插
+
+  - name: mep_plumbing
+    division: 机电安装
+    steps:
+      - id: P01
+        name: 给水管道安装
+        keywords: [给水, 给水管道, 给水管, 生活给水]
+        tags: [plumbing, pipe]
+        resources: [plumbing_crew]
+
+      - id: P02
+        name: 排水管道安装
+        keywords: [排水, 排水管, 污水管, 雨水管, 废水管]
+        tags: [plumbing, pipe]
+        resources: [plumbing_crew]
+
+      - id: P03
+        name: 卫生器具安装
+        keywords: [卫生器具, 洁具, 马桶, 洗手盆, 小便器]
+        tags: [plumbing, fixture]
+        resources: [plumbing_crew]
+
+  - name: mep_electrical
+    division: 机电安装
+    steps:
+      - id: E10
+        name: 配电系统安装
+        keywords: [配电, 配电箱, 变压器, 配电柜, 变电站]
+        tags: [electrical, power]
+        resources: [electrical_crew]
+
+      - id: E11
+        name: 电缆敷设及桥架
+        keywords: [电缆, 桥架, 线槽, 母线, 电缆敷设]
+        tags: [electrical, cable]
+        resources: [electrical_crew]
+
+      - id: E12
+        name: 电气照明安装
+        keywords: [照明, 灯具, 开关, 插座, 应急照明]
+        tags: [electrical, lighting]
+        resources: [electrical_crew]
+
+      - id: E13
+        name: 防雷接地
+        keywords: [防雷, 接地, 等电位, 避雷, 引下线]
+        tags: [electrical, grounding]
+        resources: [electrical_crew]
+
+  - name: mep_hvac
+    division: 机电安装
+    steps:
+      - id: H01
+        name: 通风管道安装
+        keywords: [风管, 通风, 排风, 送风, 风道]
+        tags: [hvac, duct]
+        resources: [hvac_crew]
+
+      - id: H02
+        name: 风机设备安装
+        keywords: [风机, 屋顶风机, 边墙风机, 排烟风机]
+        tags: [hvac, fan]
+        resources: [hvac_crew]
+
+      - id: H03
+        name: 空调系统安装
+        keywords: [空调, 冷媒管, 冷凝管, 室内机, 室外机]
+        tags: [hvac, ac]
+        resources: [hvac_crew]
+
+  - name: mep_fire
+    division: 机电安装
+    steps:
+      - id: FR01
+        name: 消防管道安装
+        keywords: [消防管, 消火栓, 消防箱, 喷淋, 消防泵]
+        tags: [fire, pipe]
+        resources: [fire_crew]
+
+      - id: FR02
+        name: 消防报警系统
+        keywords: [火灾报警, 感烟, 感温, 探测器, 报警器, 消防广播]
+        tags: [fire, alarm]
+        resources: [fire_crew]
+
+  - name: mep_intelligent
+    division: 机电安装
+    steps:
+      - id: I01
+        name: 弱电桥架及预埋
+        keywords: [弱电, 智能化, 桥架, 综合布线, 弱电预埋]
+        tags: [intelligent, cabling]
+        resources: [intelligent_crew]
+
+      - id: I02
+        name: 智能化设备安装
+        keywords: [监控, 门禁, 安防, 网络, 智能化设备]
+        tags: [intelligent, device]
+        resources: [intelligent_crew]
+
+# ========== 装饰装修拆分 ==========
+# 将装饰拆分为砌体/地坪/涂饰/防水/吊顶/细部
+
+  - name: finishing_masonry
+    division: 建筑装饰装修
+    steps:
+      - id: FM01
+        name: 砌体及隔墙
+        keywords: [砌体, 隔墙, 砖墙, 砌块墙, 加气块]
+        tags: [masonry, wall]
+        resources: [masonry_crew]
+
+  - name: finishing_flooring
+    division: 建筑装饰装修
+    steps:
+      - id: FM10
+        name: 金刚砂/环氧地坪
+        keywords: [金刚砂, 耐磨地坪, 环氧, 自流平, 地坪打磨]
+        tags: [flooring, industrial]
+        resources: [flooring_crew]
+
+      - id: FM11
+        name: 瓷砖/石材地面
+        keywords: [地砖, 瓷砖地面, 石材地面, 防滑地砖]
+        tags: [flooring, tile]
+        resources: [flooring_crew]
+
+  - name: finishing_wall
+    division: 建筑装饰装修
+    steps:
+      - id: FM20
+        name: 内墙涂饰
+        keywords: [涂料, 乳胶漆, 腻子, 内墙涂饰, 墙面粉刷]
+        tags: [painting, interior]
+        resources: [painting_crew]
+
+      - id: FM21
+        name: 外墙涂饰
+        keywords: [外墙涂料, 真石漆, 外墙砖, 饰面砖]
+        tags: [painting, exterior]
+        resources: [painting_crew]
+
+  - name: finishing_waterproof
+    division: 建筑装饰装修
+    steps:
+      - id: FM30
+        name: 室内防水施工
+        keywords: [防水, 卫生间防水, 屋面防水, 涂膜防水, JS防水]
+        tags: [waterproof, interior]
+        gap_after: waterproof_test
+        resources: [waterproof_crew]
+
+  - name: finishing_ceiling
+    division: 建筑装饰装修
+    steps:
+      - id: FM40
+        name: 吊顶安装
+        keywords: [吊顶, 石膏板, 矿棉板, 铝扣板, 碳酸钙板]
+        tags: [ceiling]
+        resources: [ceiling_crew]
+
+  - name: finishing_detail
+    division: 建筑装饰装修
+    steps:
+      - id: FM50
+        name: 门窗安装
+        keywords: [门窗, 铝合金窗, 防火门, 卷帘门, 木门]
+        tags: [door, window]
+        resources: [door_window_crew]
+
+      - id: FM51
+        name: 栏杆扶手
+        keywords: [栏杆, 扶手, 楼梯扶手, 不锈钢扶手]
+        tags: [railing]
+        resources: [railing_crew]
+
+# ========== 行政审批（印尼项目） ==========
+
+  - name: compliance_permits
+    division: 行政审批
+    steps:
+      - id: CP01
+        name: PBG施工许可证
+        keywords: [PBG, 施工许可, 施工许可证, 开工许可, building permit]
+        tags: [compliance, permit]
+        resources: []
+
+      - id: CP02
+        name: SLF合格证
+        keywords: [SLF, 合格证, 使用许可, 功能合格证, certificate]
+        tags: [compliance, certificate]
+        resources: []
+
+      - id: CP03
+        name: SLO电力测试获证
+        keywords: [SLO, 电力测试, 电力获证, 供电许可, 电力验收]
+        tags: [compliance, electrical_test]
+        resources: []
+
+      - id: CP04
+        name: 消防取证
+        keywords: [消防取证, 消防验收, 消防备案, fire permit, fire certificate]
+        tags: [compliance, fire_permit]
+        resources: []
+
+      - id: CP05
+        name: 竣工验收及档案移交
+        keywords: [竣工验收, 档案移交, 竣工备案, 综合验收, handover]
+        tags: [compliance, handover]
+        resources: []
+
+
+# ========== 跨链依赖规则 ==========
+# 类型选择基于 Borine/CCM 实测 + Primavera 法则:
+#   后继更快 → FF | 后继更慢 → SS | 物理约束 → FS | 时间盒 → SF
+#   lag 值来源: 实测高频值 5d/7d/14d, 负lag用于提前插入
+cross_chain_rules:
+
+  # === 基础工程 → 主体结构 ===
+  - chains: [foundation_earthwork, foundation_structure]
+    relation: FF
+    lag_days: 5
+    description: "土方完成后承台穿插(FF:承台更快, 不能先于土方完成)"
+
+  # 注意: SF time-box 约束 (基础回填限14d内完成 / 混凝土7d内回填)
+  # 由于 SF 方向与拓扑排序方向相反，会形成环路，此处不编码为硬依赖
+  # 改由排程后校验或人工标注处理
+
+  # === 基础 → 钢构(提前插入) ===
+  - chains: [foundation_structure, steel_structure]
+    relation: FS
+    lag_days: -10
+    description: "短柱完成前10d钢构插入(负lag提前)"
+
+  # === 钢构内部: 柱→梁→檩条→屋面 ===
+  - chains: [steel_structure, steel_structure]
+    relation: FF
+    lag_days: 7
+    description: "钢梁穿插, 不早于钢柱完成(钢梁更快→FF)"
+
+  - chains: [steel_structure, roofing]
+    relation: SS
+    lag_days: 3
+    description: "钢梁开始3d后檩条插入(檩条更慢→SS)"
+
+  # === 屋面 → 围护 ===
+  - chains: [roofing, enclosure_masonry]
+    relation: SF
+    lag_days: 7
+    description: "屋面开始后7d内围护必须启动(时间盒)"
+
+  # === 主体 → MEP 穿插 ===
+  - chains: [concrete_structure, mep_rough_in]
+    relation: SS
+    lag_days: 1
+    description: "主体开始1d后机电预埋插入"
+
+  - chains: [steel_structure, mep_rough_in]
+    relation: SS
+    lag_days: 2
+    description: "钢构开始2d后机电主管道插入"
+
+  # === 主体 → 砌体 (N-7) ===
+  - chains: [concrete_structure, masonry]
+    relation: SS
+    lag_days: 7
+    description: "主体领先7天后砌体插入"
+
+  # === 钢构 → 压型钢板（穿插） ===
+  - chains: [steel_structure, concrete_structure]
+    relation: FF
+    lag_days: 14
+    description: "压型钢板穿插,不早于钢梁完成(压型钢板更快→FF)"
+
+  # === 混凝土 → 回填 (时间盒, 注意同上, SF方向与拓扑相反, 不编码) ===
+  # - chains: [foundation_structure, foundation_earthwork]
+  #   relation: SF
+  #   lag_days: 7
+  #   description: "混凝土开始后7d内回填完成"
+
+  # === 装饰内链: 内墙→门窗/涂饰 (物理约束→FS) ===
+  - chains: [finishing_masonry, finishing_detail]
+    relation: FS
+    description: "砌体完成后门窗安装(物理约束)"
+
+  - chains: [finishing_masonry, finishing_wall]
+    relation: FS
+    description: "砌体完成后涂饰(物理约束)"
+
+  - chains: [finishing_masonry, finishing_waterproof]
+    relation: FS
+    description: "砌体完成后防水施工"
+
+  - chains: [finishing_masonry, finishing_ceiling]
+    relation: FS
+    description: "砌体完成后吊顶安装"
+
+  # === 地面: 混凝土→打磨 (FF收尾) ===
+  - chains: [finishing_flooring, finishing_flooring]
+    relation: FF
+    lag_days: 14
+    description: "地坪打磨不早于地坪完成14d(打磨更快→FF)"
+
+  # === MEP→调试 ===
+  - chains: [mep_rough_in, compliance_permits]
+    relation: FF
+    description: "调试不能早于MEP完成"
+
+  # === 合规链: 审批→施工→验收获证 ===
+  - divisions: [行政审批, 地基与基础, 主体结构, 建筑屋面, 建筑装饰装修, 机电安装, 行政审批]
+    relation: FS
+    description: "施工阶段顺序"
+
+  # === 合规内部: SLO→消防→SLF→竣工(串行) ===
+  - chains: [compliance_permits, compliance_permits]
+    relation: FS
+    description: "合规取证串行: SLO→消防→SLF→竣工验收"
+
+# ========== 并行规则 ==========
+parallel_rules:
+  # 不同施工段可并行
+  - type: zonal_parallel
+    condition: "不同施工段且资源不冲突"
+    description: "不同区域的分部工程可同时施工"
+
+  # 机电各专业可并行
+  - type: trade_parallel
+    chains: [mep_rough_in]
+    description: "电气、给排水、暖通预埋可并行"
+
+  # 装饰各工序可分区并行
+  - type: zonal_parallel
+    condition: "不同楼层可同时进行装饰施工"
+    chains: [finishing]
+
+  # MEP 各专业可并行穿插 (但 plumbing 内部保持顺序)
+  - type: trade_parallel
+    chains: [mep_plumbing, mep_electrical, mep_hvac, mep_fire, mep_intelligent]
+    description: "给排水(内部顺序)/电气/暖通/消防/智能化可并行, plumbing子链保留顺序(GH→排水→雨水)"
+
+  # 行政审批链在开工前和竣工后
+  - chains: [compliance_permits]
+    description: "PBG开工前办理, SLF/SLO/消防竣工前获证"
+    # 合规链内部顺序: SLO→消防取证→SLF→竣工验收 (强制FS)
+    serial: true
+
+  # 屋面封闭优先于围护 (印尼雨季逻辑)
+  - chains: [roofing, enclosure_masonry]
+    relation: SS
+    lag_days: 5
+    description: "屋面领先5天后围护插入(先封闭, 后围护)"

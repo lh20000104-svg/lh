@@ -1,0 +1,104 @@
+# 工期估算参数 — 修正系数 + 材料前置期 + 季节影响
+#
+# 境外项目工期修正：T_actual = T_base / efficiency_factor
+# 效率修正来源: 海外劳工效率、材料供应周期、气候影响、节假日
+
+# === 地区效率系数 ===
+region_efficiency:
+  domestic:
+    name: 国内
+    factor: 1.0                  # 基准
+    description: 标准条件
+
+  indonesia:
+    name: 印尼
+    factor: 0.65                 # 国内效率的65%
+    description: 雨季影响+当地劳工效率+物流延迟
+
+  southeast_asia:
+    name: 东南亚
+    factor: 0.70
+    description: 通用东南亚修正
+
+  middle_east:
+    name: 中东
+    factor: 0.55
+    description: 高温+斋月+当地劳工
+
+  africa:
+    name: 非洲
+    factor: 0.50
+    description: 物流+劳工+气候综合
+
+# === 材料加工/采购前置期 (lead time) ===
+material_leadtime:
+  steel_structure:
+    name: 钢结构
+    base_days: 30               # 国内加工
+    overseas_add: 15            # 海外运输附加
+    description: 详图深化+加工+运输
+    tags: [steel, structure]
+
+  precast_concrete:
+    name: 预制混凝土构件
+    base_days: 25
+    overseas_add: 20
+    tags: [precast, concrete]
+
+  prestressed_pile:
+    name: 预应力管桩
+    base_days: 20
+    overseas_add: 15
+    tags: [pile, prestressed]
+
+  curtain_wall:
+    name: 幕墙
+    base_days: 45
+    overseas_add: 20
+    tags: [curtain_wall, facade]
+
+  mep_equipment:
+    name: 机电设备
+    base_days: 60
+    overseas_add: 25
+    tags: [mep, hvac, electrical]
+
+  roofing_material:
+    name: 屋面材料
+    base_days: 15
+    overseas_add: 10
+    tags: [roofing]
+
+# === 季节影响系数 ===
+season_adjustment:
+  rainy_season:
+    name: 雨季
+    efficiency_loss: 0.15       # 效率降低15%
+    affected_work: [excavation, concrete, masonry, roofing]
+    description: 室外作业受降雨影响
+
+  winter:
+    name: 冬季
+    efficiency_loss: 0.20
+    affected_work: [concrete, masonry, plaster, painting]
+    description: 低温影响混凝土养护和抹灰
+
+  extreme_heat:
+    name: 极端高温
+    efficiency_loss: 0.10
+    affected_work: [concrete, steel, roofing]
+    description: 高温影响户外作业效率
+
+# === 节假日停工 ===
+holidays:
+  chinese_new_year:
+    name: 春节
+    shutdown_days: 7
+    applicable: overseas_chinese_project
+
+  ramadan:
+    name: 斋月
+    shutdown_days: 0            # 不停工
+    efficiency_loss: 0.15       # 但效率降低15%
+    applicable: middle_east_indonesia
+    description: 穆斯林工人白天禁食，下午效率明显下降

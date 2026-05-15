@@ -1,0 +1,735 @@
+﻿# WorkBuddy 技能清单（唯一真相源）
+# ================================
+# 版本: v1.2（2026-05-13 技能生命周期治理版）
+# 命名升级: skills_manifest_v1.1.yaml
+#
+# ★ 唯一真相源原则 ★
+#   任何技能新增 / 废弃 / 改名 / 同步，都必须先更新本文件。
+#   skill-sync 每次运行后，必须回写 last_sync_run 时间戳。
+#
+# 分类规则：
+#   - agent_created: true   → AI 创建的技能，纳入双向同步
+#   - agent_created: false  → 平台插件，不参与同步
+#   - status: deprecated    → 已废弃（保留记录，不参与同步）
+#
+# 同步状态（每次 skill-sync 后更新 last_sync_run）：
+#   - synced_to_workspace  → 已同步到 Workspace
+#   - user_only           → 仅存在于 User 级，未同步
+#   - workspace_only       → 仅存在于 Workspace 级（不应该出现）
+#   - needs_review         → 状态存疑，需人工核对
+
+manifest_version: "1.1"
+
+last_manifest_update: 2026-05-13
+last_tag_patch: 2026-05-13  # 18个技能补打 agent_created: true
+last_sync_run: 2026-05-13
+total_user_skills: 40
+total_workspace_skills: 34
+total_platform_plugins: 5
+total_deprecated: 1
+
+# ============================================================
+# 一、平台插件（Platform Plugins）
+#    agent_created: false，不参与双向同步
+# ============================================================
+platform_plugins:
+  - name: find-skills
+    description: 技能检索与安装助手
+    agent_created: false
+    location: user_only
+    status: active
+    category: platform
+    version: builtin
+    last_tested: system
+    test_status: system
+
+  - name: github
+    description: GitHub 操作（issue/PR/CI）
+    agent_created: false
+    location: user_only
+    status: active
+    category: platform
+    version: builtin
+    last_tested: system
+    test_status: system
+
+  - name: pdf
+    description: 综合 PDF 工具包（50+ 命令）
+    agent_created: false
+    location: user_only
+    status: active
+    category: platform
+    version: builtin
+    last_tested: system
+    test_status: system
+
+  - name: skill-creator
+    description: 技能创建指南
+    agent_created: false
+    location: user_only
+    status: active
+    category: platform
+    version: builtin
+    last_tested: system
+    test_status: system
+
+  - name: multi-search-engine
+    description: 16 引擎搜索集成（7 CN + 9 Global）
+    agent_created: false
+    location: user_only
+    status: active
+    category: platform
+    version: builtin
+    last_tested: system
+    test_status: system
+
+# ============================================================
+# 二、AI 创建技能（agent_created: true）
+#    纳入双向同步，Workspace ↔ User 双向
+# ============================================================
+agent_created_skills:
+
+  # --- 规范库运营体系（8 个）---
+  - name: standard-ops
+    alias: 规范库运营官
+    description: 统一调度七大工具的总入口，面向运营官角色的指挥台
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [规范库运营, 入库, 自动入库, 启动流水线]
+    note: 命令式调度器；驱动流程执行，调用 standard-scraper/reconciler/cleaner/updater/autopilot/qc 等跑通管线
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [command_request]
+    output_type: [pipeline_result]
+    dependencies: [standard-scraper, standard-reconciler, standard-cleaner, standard-updater, standard-autopilot, standard-qc, md-ingester]
+
+  - name: standard-scraper
+    alias: 规范检索下载
+    description: AI 搜索定位规范下载地址，批量下载 GB/JGJ/CECS 等标准
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [下载规范, 搜索标准, 找规范, 标准下载]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [standard_name]
+    output_type: [pdf_file]
+    dependencies: []
+
+  - name: standard-reconciler
+    alias: 规范库对账
+    description: 对比规范库与目标清单，识别缺失/冗余/版本差异
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [规范库对账, 对标, 缺失检查, 规范补全]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [standard_list]
+    output_type: [reconciliation_report]
+    dependencies: []
+
+  - name: standard-cleaner
+    alias: 规范去重
+    description: 以规范编号为主键，识别冗余件和版本更新文件
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [去重规范, 清理重复, 规范库清理, 删除重复PDF]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [archive_directory]
+    output_type: [duplicate_report]
+    dependencies: []
+
+  - name: standard-updater
+    alias: 规范版本更新
+    description: 根据 reconciler 对标结果，批量下载新版、标记废止、替换知识库
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [更新规范, 版本更新, 替换旧版, 废止旧版]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [reconciliation_result]
+    output_type: [updated_kb]
+    dependencies: [standard-reconciler, standard-scraper]
+
+  - name: standard-autopilot
+    alias: 规范库自动驾驶
+    description: 深度分析 → 百度网盘匹配 → 自动下载提取，三阶段自动化管线
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [规范库分析, 批量下载规范, 自动补全, 自动入库]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [analysis_target]
+    output_type: [extracted_md]
+    dependencies: [百度网盘, doc-extractor, md-ingester]
+
+  - name: standard-qc
+    alias: 规范质控
+    description: DeepSeek + GLM 双大模型交叉验证知识库 MD 文件准确性
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [规范质控, 质量检查, 交叉验证, AI校验, 纠错报告]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [md_file]
+    output_type: [qc_report, correction_report]
+    dependencies: []
+
+  - name: standard-namer
+    alias: 规范统一命名
+    description: 从文件名提取标准编号/年份/名称，输出统一命名格式（PDF/MD）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [统一命名, 规范重命名, 标准化文件名, 文件名整理]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [file_path]
+    output_type: [filename]
+    dependencies: []
+
+  - name: md-ingester
+    alias: MD快速入库
+    description: 扫描已有 YAML 头部的 MD 文件，一键入库到知识库
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: standard_ops
+    triggers: [MD入库, md入库, markdown入库, 归档MD]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [markdown_file]
+    output_type: [yaml_metadata]
+    dependencies: []
+
+  # --- 文档提取体系（5 个）---
+  - name: doc-extractor
+    alias: 文档提取
+    description: PDF/Word/PPT → 结构化 Markdown，含 OCR、公式识别、GB50300 分类
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: doc_extraction
+    triggers: [提取规范, PDF转MD, 文档提取]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [pdf_word_ppt]
+    output_type: [markdown]
+    dependencies: [formula-extractor, file-detector]
+
+  - name: formula-extractor
+    alias: 公式提取
+    description: 从 PDF/Word/图片精确提取工程公式，输出 LaTeX（阿里云百炼 VLM）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: doc_extraction
+    triggers: [提取公式, 公式识别, LaTeX]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [pdf_image]
+    output_type: [latex]
+    dependencies: []
+
+  - name: vlm-table-extractor
+    alias: 表格VLM提取
+    description: qwen-vl-max 扫描件全页理解，支持表格提取和全文提取两种模式
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: doc_extraction
+    triggers: [表格提取, VLM增强, 全文提取, 扫描件转文字]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [pdf_image]
+    output_type: [markdown_table, full_text]
+    dependencies: []
+
+  - name: text-extractor
+    alias: 纯文字提取
+    description: 使用 pdfplumber 纯文字提取，单职责，不含 OCR/公式/分类
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: doc_extraction
+    triggers: [提取文字, PDF转文字, 文本提取]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [pdf]
+    output_type: [plain_text]
+    dependencies: []
+
+  - name: file-detector
+    alias: PDF预检
+    description: 批量提取前判定文件类型（矢量/扫描/损坏），估算处理时间，决定分流
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: doc_extraction
+    triggers: [PDF预检, 文件判定, 扫描件识别]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [pdf_file]
+    output_type: [file_type_report, routing_decision]
+    dependencies: []
+
+  # --- 施工方案编制体系（6 个）---
+  - name: 施工方案编制
+    alias: 方案编制总入口
+    description: 编排三专家协作的总入口，从需求到交付全流程
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: construction_method
+    triggers: [写施工方案, 编制方案, 生成专项方案, 施工组织设计]
+    note: Orchestrator 入口；将任务分发至 施工方案编制专家 / 施工计算专家 / 规范审核专家
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [user_request]
+    output_type: [workflow_task]
+    dependencies: [施工方案编制专家, 施工计算专家, 规范审核专家]
+
+  - name: section-generator
+    alias: 章节RAG生成
+    description: 基于 chapter_index 检索规范条文和已有方案片段，RAG 增强生成章节
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: construction_method
+    triggers: [生成章节, 写施工方案, 施工工艺]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [chapter_requirement, context]
+    output_type: [chapter_content]
+    dependencies: []
+
+  - name: project-context-builder
+    alias: 项目上下文
+    description: 从合同/图纸/BOQ/照片/业主要求等原始材料中提取结构化项目数据，输出标准化 YAML/JSON 上下文文件，作为施工方案编制前置输入
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: construction_method
+    triggers: [项目上下文, 项目信息, 项目资料提取, 工程信息录入, 生成方案前准备]
+    note: 施工方案编制的前置必读技能；输出 project_context.yaml，施工方案编制专家第0步必须读取此文件
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: untested
+    input_type: [pdf, docx, xlsx, image, meeting_minutes, structured_table]
+    output_type: [yaml_file, json_file, gaps_checklist]
+    dependencies: [doc-extractor, vlm-table-extractor, excel-xlsx, markdown-converter]
+
+  - name: 施工方案编制专家
+    alias: 编制总工程师
+    description: 统筹方案编制全流程：需求分析→模板匹配→RAG检索→逐章生成→派发计算/审核
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: construction_method
+    triggers: [编制方案, 施工组织设计, 专项方案]
+    note: 专家 Agent；承担实际编写工作，调用 section-generator 逐章生成，调度施工计算专家和规范审核专家
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [construction_requirement]
+    output_type: [chapter_draft]
+    dependencies: [section-generator, 施工计算专家, 规范审核专家]
+
+  - name: 施工计算专家
+    alias: 结构计算师
+    description: 承接计算任务，立杆稳定性/地基承载力/扣件抗滑等验算
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: construction_method
+    triggers: [施工计算, 结构验算, 承载力计算, 稳定性验算]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [calculation_task]
+    output_type: [calculation_result]
+    dependencies: []
+
+  - name: 规范审核专家
+    alias: 规范审查师
+    description: 承接审核任务，逐章核查规范引用准确性、技术参数合规性、安全措施完备性
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: construction_method
+    triggers: [审核方案, 检查规范, 合规审核, 方案审查]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [chapter_draft]
+    output_type: [audit_report]
+    dependencies: []
+
+  # --- 施工计算与进度计划（3 个）---
+  - name: construction-calc
+    alias: 结构计算
+    description: 土木工程结构计算工具（截面几何/应力/挠度/配筋/钢结构）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: calculation
+    triggers: [计算配筋, 验算应力, 计算挠度, 截面特性]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [structural_parameters]
+    output_type: [calculation_report]
+    dependencies: []
+
+  - name: worktime-estimate
+    alias: 工时估算
+    description: 根据工程量清单估算分部分项持续时间（天），支持定额法/经验法/综合法
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: calculation
+    triggers: [工时估算, 工期估算, 排进度, 工程量估算]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [bill_of_quantities]
+    output_type: [duration_estimate]
+    dependencies: []
+
+  - name: schedule-planner
+    alias: 工期编排
+    description: 将工时估算编排为完整工期计划，输出 MSPDI XML（可直接导入 MS Project）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: calculation
+    triggers: [工期计划, 编排工期, 生成project, 横道图, 甘特图]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [duration_estimate]
+    output_type: [mspdi_xml, gantt_chart]
+    dependencies: [worktime-estimate]
+
+  # --- 文档处理工具（4 个）---
+  - name: excel-xlsx
+    alias: Excel处理
+    description: 创建、检查、编辑 Excel，支持公式/日期/样式/模板保留
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: office
+    triggers: [Excel处理, 读写xlsx, 电子表格]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [xlsx_file]
+    output_type: [xlsx_file]
+    dependencies: []
+
+  - name: word-docx
+    alias: Word处理
+    description: 创建、检查、编辑 Word 文档，支持样式/编号/表格/节/兼容性检查
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: office
+    triggers: [Word处理, 读写docx]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [docx_file]
+    output_type: [docx_file]
+    dependencies: []
+
+  - name: pptx-generator
+    alias: PPT生成
+    description: 用 PptxGenJS 从零创建 PPT，含封面/TOC/内容/章节页/总结页
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: office
+    triggers: [生成PPT, PPT制作, 演示文稿]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [slide_content]
+    output_type: [pptx_file]
+    dependencies: []
+
+  - name: word-style-cleaner
+    alias: Word样式清理
+    description: 深度清理 Word 样式系统混乱（多个来源合并后样式名不一致）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: office
+    triggers: [样式清理, 样式统一, TOC清理, heading替换]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [docx_file]
+    output_type: [cleaned_docx]
+    dependencies: []
+
+  # --- 辅助工具（5 个）---
+  - name: md-compare
+    alias: MD质量对比
+    description: 对比同一规范的两个 MD 提取版本，输出质量评分和替换建议
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: utility
+    triggers: [对比提取质量, OCR对比VLM, 版本差异]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [markdown_v1, markdown_v2]
+    output_type: [comparison_report]
+    dependencies: []
+
+  - name: 百度网盘
+    alias: 百度网盘
+    description: 百度网盘文件管理（上传/下载/转存/分享/搜索/移动/复制）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: utility
+    triggers: [百度网盘, bdpan, 网盘, 云盘, Baidu Drive]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [file_path, operation]
+    output_type: [cloud_file_ref]
+    dependencies: []
+
+  - name: obsidian
+    alias: Obsidian笔记
+    description: Obsidian 笔记库操作（Markdown 纯文本，支持 obsidian-cli 自动化）
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: utility
+    triggers: [Obsidian, obsidian, 笔记库]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: untested
+    input_type: [note_path, command]
+    output_type: [note_content]
+    dependencies: []
+
+  - name: skill-sync
+    alias: 技能同步
+    description: Workspace ↔ User 技能双向同步工具
+    agent_created: true
+    location: synced_to_workspace
+    status: active
+    category: utility
+    triggers: [同步技能, 技能同步, 更新技能]
+    version: "1.0"
+    last_tested: "2026-05-13"
+    test_status: verified
+    input_type: [direction]
+    output_type: [sync_result]
+    dependencies: []
+
+# ============================================================
+# 三、已废弃技能（Deprecated）
+#    保留记录，不参与同步，功能已被替代
+# ============================================================
+deprecated_skills:
+
+  - name: standard-auditor
+    alias: 规范审计员
+    description: 扫描PDF检测扫描件、提取编号、生成体检报告
+    agent_created: true
+    deprecated_reason: 功能已并入 file-detector + standard-namer + standard-reconciler
+    deprecated_at: 2026-05-11
+    replacement:
+      - file-detector      # 扫描件识别
+      - standard-namer     # 统一命名
+      - standard-reconciler  # 编号提取与对账
+    status: deprecated
+    version: deprecated_v1.0
+    last_tested: "2026-05-11"
+
+# ============================================================
+# 四、特殊情况
+# ============================================================
+special_cases:
+
+  - name: _shared
+    description: 跨技能共享模块，非独立技能（无 SKILL.md）
+    agent_created: null
+    location: user_only
+    status: active
+    note: 共享函数库，不参与同步，无 agent_created 标记
+
+  - name: markdown-converter
+    description: 格式转 Markdown（markitdown），plugin 内置技能
+    agent_created: false
+    location: user_only
+    status: active
+    note: plugin 内置，无 agent_created 标记，实际为工具脚本
+
+# ============================================================
+# 六、数量统计（自动生成，手动核对）
+# ============================================================
+counts:
+  user_total: 40
+  workspace_skills: 35              # 35目录（34技能+_shared），skill-sync 后已全部同步
+  platform_plugins: 5
+  agent_created_active: 35          # 补入 standard-namer + project-context-builder（2026-05-13）；含 _shared(1) 后总数35
+  agent_created_total: 35
+  deprecated: 1
+  special: 1
+
+# ============================================================
+# 七、配套文档索引
+# ============================================================
+reference_documents:
+  - file: MD入库质量门槛.md
+    path: 01_System/MD入库质量门槛.md
+    version: v1.0
+    updated: 2026-05-13
+    description: MD 文件入库质量四级判定标准（A/B/C/D），含指标计算/审核清单/分流流程
+
+  - file: WorkBuddy技能与工作流全景手册.md
+    path: 01_System/WorkBuddy技能与工作流全景手册.md
+    version: v1.1
+    updated: 2026-05-13
+    description: 全部技能功能/触发词/工作流/交叉索引
+
+  - file: WorkBuddy工作区目录说明书.md
+    path: ../WorkBuddy工作区目录说明书.md
+    version: v2.6
+    updated: 2026-05-13
+    description: Workspace 顶层目录架构与使用规范
+
+# ============================================================
+# 九、唯一真相源原则（Single Source of Truth）
+# ============================================================
+source_of_truth_principles:
+  - rule: 任何技能的新增、废弃、改名、同步，必须先更新本文件，再执行实际变更
+    priority: absolute
+  - rule: skill-sync 每次运行后，必须回写 last_sync_run 为当前日期时间
+    priority: high
+  - rule: 本文件与实际文件系统（~/.codex/skills/）不一致时，以本文件为准，在 TODO 中记录待修复项
+    priority: high
+  - rule: 新增 agent_created: true 技能时，同步在 counts.agent_created_active 中 +1
+    priority: medium
+  - rule: 废弃技能移入 deprecated_skills，不从 active 列表删除，保留 replacement 字段
+    priority: medium
+
+# ============================================================
+# 九、技能生命周期治理规范
+# ============================================================
+skill_lifecycle:
+  description: |
+    Codex 创建技能默认写入 Codex 运行目录（草稿态）；
+    只有进入 Workspace 并登记到本文件的技能，才视为 official。
+
+  stages:
+    - stage: draft
+      location: ~/.codex/skills/（Codex 运行目录）
+      meaning: 刚创建，尚未确认长期价值
+      lifecycle_action: 试用评估，不进入治理体系
+
+    - stage: candidate
+      location: Codex 运行目录 + 已登记到 manifest
+      meaning: 准备提升为正式技能，待确认价值
+      lifecycle_action: 更新 manifest + 执行 skill-sync
+
+    - stage: official
+      location: Workspace + User 双目录
+      meaning: 正式技能，纳入版本管理和同步体系
+      lifecycle_action: 以 Workspace 为权威源维护，User 端由 skill-sync 同步
+
+    - stage: deprecated
+      location: manifest deprecated 列表
+      meaning: 已废弃，功能被替代
+      lifecycle_action: 保留记录于 manifest，移除 active 列表
+
+  directory_roles:
+    - path: ~/.codex/skills/
+      role: 用户级运行目录（WorkBuddy 默认写入位置）
+      authority: 非权威源，允许草稿存在
+
+    - path: C:\AI_Workspace\01_System\Skills\
+      role: 正式技能权威源（人工维护与版本管理）
+      authority: 唯一权威源，所有正式变更应在此进行
+
+    - path: C:\AI_Workspace\01_System\skills_manifest.yaml
+      role: 技能状态唯一真相源
+      authority: 判断技能是否正式的唯一依据
+
+  workflow:
+    - step: 1
+      action: WorkBuddy 创建技能 → 进入 Codex 运行目录（draft）
+    - step: 2
+      action: 判断是否长期保留（临时测试留在 User，正式技能进入 Workspace）
+    - step: 3
+      action: 若保留：复制到 Workspace + 更新 manifest（status: official） + skill-sync 同步
+    - step: 4
+      action: 正式维护以 Workspace 为准，不建议直接改 User 版
+
+  hard_rule: |
+    ★ 硬规则 ★
+    只有进入 C:\AI_Workspace\01_System\Skills\ 并登记到 skills_manifest.yaml 的技能，才视为 official。
+    能运行的技能 ≠ 正式技能
+    Codex 运行目录存在 ≠ 已纳入治理
+    Codex 自动创建 ≠ 已进入权威源
+
+  current_status:
+    draft_only: 0           # User独有且未登记 manifest
+    candidate: 0            # 已登记待评估
+    official: 35            # Workspace + manifest active
+    deprecated: 1           # standard-auditor
+    platform_plugins: 5     # agent_created: false，不参与同步
+
+# ============================================================
+# 十、待办事项（TODO）
+# ============================================================
+todo:
+  - id: 1
+    item: 核查 SKILL.md frontmatter 是否已包含 agent_created: true（已补打18个，2026-05-13）
+    priority: high
+    note: 18个技能已全部补打，skill-sync 可再次执行反向同步验证
+    status: completed
+
+  - id: 2
+    item: 执行 skill-sync，将补标的 18 个技能反推同步到 Workspace 层
+    priority: high
+    note: "✅ 已完成（2026-05-13 14:37）：17个冲突技能强制覆盖，skill-sync 最终报告 0 冲突，32个 agent_created 技能内容一致"
+    status: completed
