@@ -106,3 +106,4 @@ Knowledge_Base/**
 !Knowledge_Base/
 !Knowledge_Base/**/
 !Knowledge_Base/**/.gitkeep
+!Knowledge_Base/**/README.md
