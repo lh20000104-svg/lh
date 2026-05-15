@@ -101,7 +101,7 @@ class LargePdfSegmentExtractorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             output_dir = Path(td)
             with patch.dict(large_pdf_segment_extractor.os.environ, {}, clear=True):
-                with patch.object(large_pdf_segment_extractor, "_get_user_env_var", return_value=secret):
+                with patch.object(large_pdf_segment_extractor, "_read_windows_machine_env_var", return_value=secret):
                     with patch.object(large_pdf_segment_extractor.subprocess, "run", return_value=completed) as run_mock:
                         large_pdf_segment_extractor._run_mineru(
                             "mineru_extract.py --pdf {pdf} --output {output} --model {model}",
@@ -114,15 +114,54 @@ class LargePdfSegmentExtractorTests(unittest.TestCase):
         kwargs = run_mock.call_args.kwargs
         self.assertIn("env", kwargs)
         self.assertEqual(kwargs["env"]["MINERU_TOKEN"], secret)
-        self.assertIn("MINERU_TOKEN_Present: True", log_text)
+        self.assertIn("Token detected", log_text)
+        self.assertNotIn("MINERU_TOKEN_Present", log_text)
         self.assertNotIn(secret, log_text)
 
-    def test_get_user_env_var_returns_none_when_registry_read_fails(self):
+    def test_prepare_mineru_env_prefers_process_env_over_dotenv(self):
         import large_pdf_segment_extractor
 
-        with patch.dict(large_pdf_segment_extractor.os.environ, {}, clear=True):
-            with patch.dict(sys.modules, {"winreg": None}):
-                self.assertIsNone(large_pdf_segment_extractor._get_user_env_var("MINERU_TOKEN"))
+        with tempfile.TemporaryDirectory() as td:
+            env_path = Path(td) / ".env"
+            env_path.write_text("MINERU_TOKEN=DOTENV_SECRET\n", encoding="utf-8")
+
+            with patch.dict(large_pdf_segment_extractor.os.environ, {"MINERU_TOKEN": "PROCESS_SECRET"}, clear=True):
+                env = large_pdf_segment_extractor._prepare_mineru_subprocess_env(env_path=env_path)
+
+        self.assertEqual(env["MINERU_TOKEN"], "PROCESS_SECRET")
+
+    def test_prepare_mineru_env_uses_dotenv_when_system_env_missing(self):
+        import large_pdf_segment_extractor
+
+        with tempfile.TemporaryDirectory() as td:
+            env_path = Path(td) / ".env"
+            env_path.write_text("MINERU_TOKEN=DOTENV_SECRET\n", encoding="utf-8")
+
+            with patch.dict(large_pdf_segment_extractor.os.environ, {}, clear=True):
+                with patch.object(large_pdf_segment_extractor, "_read_windows_machine_env_var", return_value=None):
+                    env = large_pdf_segment_extractor._prepare_mineru_subprocess_env(env_path=env_path)
+
+        self.assertEqual(env["MINERU_TOKEN"], "DOTENV_SECRET")
+
+    def test_prepare_mineru_env_uses_user_env_before_dotenv(self):
+        import large_pdf_segment_extractor
+
+        with tempfile.TemporaryDirectory() as td:
+            env_path = Path(td) / ".env"
+            env_path.write_text("MINERU_TOKEN=DOTENV_SECRET\n", encoding="utf-8")
+
+            with patch.dict(large_pdf_segment_extractor.os.environ, {}, clear=True):
+                with patch.object(large_pdf_segment_extractor, "_read_windows_machine_env_var", return_value=None):
+                    with patch.object(large_pdf_segment_extractor, "_read_windows_user_env_var", return_value="USER_SECRET"):
+                        env = large_pdf_segment_extractor._prepare_mineru_subprocess_env(env_path=env_path)
+
+        self.assertEqual(env["MINERU_TOKEN"], "USER_SECRET")
+
+    def test_windows_machine_env_var_returns_none_when_registry_read_fails(self):
+        import large_pdf_segment_extractor
+
+        with patch.dict(sys.modules, {"winreg": None}):
+            self.assertIsNone(large_pdf_segment_extractor._read_windows_machine_env_var("MINERU_TOKEN"))
 
     def test_postprocess_merged_package_uses_sectioned_postprocessor_metadata(self):
         from large_pdf_segment_extractor import PageSegment, postprocess_merged_package

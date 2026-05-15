@@ -22,6 +22,7 @@ MAX_MINERU_PAGES = 200
 SAFE_LARGE_SEGMENT_PAGES = 180
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 JSON_MERGE_FILES = ("content_list.json", "model.json", "layout.json")
+DEFAULT_MINERU_DOTENV_PATH = Path(r"C:\AI_System\.env")
 
 
 @dataclass(frozen=True)
@@ -457,7 +458,7 @@ def _run_mineru(command_template: str, segment_pdf: Path, output_dir: Path, extr
         "\n".join(
             [
                 f"COMMAND: {_redact_secret(command, token)}",
-                f"MINERU_TOKEN_Present: {bool(token)}",
+                "Token detected" if token else "Token missing",
                 "",
                 "STDOUT:",
                 _redact_secret(result.stdout, token),
@@ -473,18 +474,43 @@ def _run_mineru(command_template: str, segment_pdf: Path, output_dir: Path, extr
         raise RuntimeError(f"MinerU failed for {segment_pdf}; see {log_path}")
 
 
-def _prepare_mineru_subprocess_env() -> dict[str, str]:
-    """Return subprocess env, backfilling MINERU_TOKEN from Windows User env if needed."""
+def _prepare_mineru_subprocess_env(env_path: Path = DEFAULT_MINERU_DOTENV_PATH) -> dict[str, str]:
+    """Return subprocess env with MINERU_TOKEN from system env, then .env fallback."""
     env = os.environ.copy()
-    if not env.get("MINERU_TOKEN"):
-        token = _get_user_env_var("MINERU_TOKEN")
-        if token:
-            env["MINERU_TOKEN"] = token
+    token = _normalize_secret(env.get("MINERU_TOKEN"))
+    if not token:
+        token = _read_windows_machine_env_var("MINERU_TOKEN")
+    if not token:
+        token = _read_windows_user_env_var("MINERU_TOKEN")
+    if not token:
+        token = _read_dotenv_value(env_path, "MINERU_TOKEN")
+    if token:
+        env["MINERU_TOKEN"] = token
+    else:
+        env.pop("MINERU_TOKEN", None)
     return env
 
 
-def _get_user_env_var(name: str) -> str | None:
-    """Read a Windows User environment variable from HKCU without shelling out."""
+def _read_windows_machine_env_var(name: str) -> str | None:
+    """Read a Windows system environment variable from HKLM without shelling out."""
+    try:
+        import winreg
+    except ImportError:
+        return None
+
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, name)
+    except OSError:
+        return None
+    return _normalize_secret(value)
+
+
+def _read_windows_user_env_var(name: str) -> str | None:
+    """Read a Windows user environment variable from HKCU without shelling out."""
     try:
         import winreg
     except ImportError:
@@ -495,9 +521,35 @@ def _get_user_env_var(name: str) -> str | None:
             value, _ = winreg.QueryValueEx(key, name)
     except OSError:
         return None
+    return _normalize_secret(value)
+
+
+def _read_dotenv_value(env_path: Path, name: str) -> str | None:
+    """Read one key from a .env file without exposing the value."""
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].lstrip()
+        key, separator, value = line.partition("=")
+        if separator != "=" or key.strip() != name:
+            continue
+        return _normalize_secret(value)
+    return None
+
+
+def _normalize_secret(value: object) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
+        text = text[1:-1].strip()
     return text or None
 
 
